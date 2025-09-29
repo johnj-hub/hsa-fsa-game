@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSA/FSA Health Dollars Game</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Copy the entire component code here
+        // This is the complete HSA/FSA game component
+        const LESSONS = [
+          {
+            id: "l1",
+            title: "HSA/FSA 101",
+            subtitle: "Basics of eligibility & what they are",
+            difficulty: "Beginner",
+            color: "bg-emerald-500",
+            questions: [
+              { type: "mc", q: "What does HSA stand for?", choices: ["Health Savings Account","Health Services Arrangement","Hospital Savings Arrangement","Health Spending Agreement"], answer: 0, explain: "HSA = Health Savings Account. It's paired with a High Deductible Health Plan (HDHP)." },
+              { type: "tf", q: "FSAs are 'use-it-or-lose-it' (with limited carryover or grace period in some plans).", answer: true, explain: "Most FSAs have use-it-or-lose-it rules, though some allow small carryover or a short grace period." },
+              { type: "eligible", q: "Eligible or Not: Bandages", choices: ["Eligible","Not Eligible"], answer: 0, explain: "Bandages are eligible medical supplies." },
+              { type: "mc", q: "Who can open an HSA?", choices: ["Anyone with any health plan","Only people enrolled in an HDHP","Only people over age 30","Only through your employer"], answer: 1, explain: "You must be enrolled in a qualifying High Deductible Health Plan (HDHP)." },
+              { type: "mc", q: "FSA contributions are typically…", choices: ["Pre-tax","After-tax with credit","Taxed twice","Not deductible"], answer: 0, explain: "FSAs use pre-tax payroll deductions, lowering taxable income." },
+              { type: "tf", q: "You own your HSA even if you leave your employer.", answer: true, explain: "HSAs are owned by you (portable). FSAs are employer-based." },
+              { type: "mc", q: "Which account allows investing the balance?", choices: ["HSA","FSA","Both","Neither"], answer: 0, explain: "HSAs can be invested once the cash threshold (if any) is met." },
+              { type: "eligible", q: "Eligible or Not: OTC pain relievers", choices: ["Eligible","Not Eligible"], answer: 0, explain: "OTC meds are generally eligible (no Rx required post-CARES Act)." },
+              { type: "eligible", q: "Eligible or Not: Toothpaste", choices: ["Eligible","Not Eligible"], answer: 1, explain: "General personal care like toothpaste is not eligible." },
+              { type: "tf", q: "You can have both HSA and general-purpose FSA at the same time.", answer: false, explain: "General-purpose FSA disqualifies HSA eligibility; a limited-purpose FSA (dental/vision) can work." },
+              { type: "mc", q: "Contribution timing: HSAs allow…", choices: ["Payroll-only","Anytime during the year up to tax filing","Only in January","Only via employer"], answer: 1, explain: "You can contribute up to the annual limit until the tax filing deadline." },
+              { type: "tf", q: "HSA contributions reduce your taxable income.", answer: true, explain: "They are pre-tax (or tax-deductible if contributed directly)." },
+              { type: "eligible", q: "Eligible or Not: Prenatal vitamins", choices: ["Eligible","Not Eligible"], answer: 0, explain: "Prenatal vitamins are eligible." }
+            ],
+          },
+          {
+            id: "l2",
+            title: "Smart Usage",
+            subtitle: "Cards, reimbursements, deductibles",
+            difficulty: "Intermediate",
+            color: "bg-sky-500",
+            questions: [
+              { type: "mc", q: "Best practice when paying from personal funds and reimbursing later?", choices: ["No receipt needed","Keep an itemized receipt and proof of payment","Only keep bank statement","Selfie in the pharmacy aisle"], answer: 1, explain: "Always keep itemized receipts and proof of payment for substantiation." },
+              { type: "eligible", q: "Eligible or Not: Sunscreen SPF 30", choices: ["Eligible","Not Eligible"], answer: 0, explain: "Sunscreen (SPF 15+) is typically eligible under HSA/FSA." },
+              { type: "tf", q: "You can contribute to an HSA even if you're on Medicare.", answer: false, explain: "Once enrolled in Medicare, you can no longer contribute to an HSA (but you can still spend the balance)." },
+              { type: "mc", q: "What happens if you spend FSA dollars on non-eligible items?", choices: ["Nothing","You may need to repay and/or face taxes/penalties","You get bonus points","It converts to HSA"], answer: 1, explain: "Non-eligible spending can trigger repayment or tax/penalty exposure." },
+              { type: "eligible", q: "Eligible or Not: First-aid kit", choices: ["Eligible","Not Eligible"], answer: 0, explain: "First-aid supplies are eligible." },
+              { type: "mc", q: "Deductible means…", choices: ["The amount your plan pays before you pay","The amount you pay before insurance starts paying","Your monthly premium","Tax you owe"], answer: 1, explain: "Deductible is the upfront amount you pay before insurance cost-sharing begins." },
+              { type: "mc", q: "Limited-purpose FSA covers…", choices: ["Dental & vision","Gym memberships","All medical","None"], answer: 0, explain: "LPFSA is compatible with HSA and covers dental/vision (and sometimes preventive)." },
+              { type: "tf", q: "Bank statements alone are enough documentation for reimbursement.", answer: false, explain: "You need itemized receipt showing date, provider, service, and amount; proof of payment is separate." },
+              { type: "eligible", q: "Eligible or Not: Pregnancy tests", choices: ["Eligible","Not Eligible"], answer: 0, explain: "Eligible OTC item." },
+              { type: "mc", q: "When reimbursing later, which dates must match?", choices: ["Receipt date and service date","Receipt date and your birthday","Service date and tax filing date","None"], answer: 0, explain: "Service date (or purchase date for supplies) must be within HSA eligibility period." },
+              { type: "tf", q: "You can reimburse an old qualified medical expense from your HSA if it occurred after your HSA was opened and you kept the receipt.", answer: true, explain: "Yes, provided expense occurred after HSA establishment date and you have documentation." },
+              { type: "eligible", q: "Eligible or Not: Contact lens solution", choices: ["Eligible","Not Eligible"], answer: 0, explain: "Eligible for eye care." },
+              { type: "mc", q: "Coinsurance is…", choices: ["A fixed dollar copay","A percent you pay after deductible","Your premium subsidy","Employer bonus"], answer: 1, explain: "Coinsurance is percentage cost-sharing after meeting deductible." }
+            ],
+          }
+        ];
+
+        const dailyGoalXP = 30;
+        const XP_PER_QUESTION = 10;
+        const COINS_PER_LESSON = 25;
+        const STREAK_KEY = "hsa_game_streak";
+        const STREAK_DATE_KEY = "hsa_game_streak_lastDate";
+        const STATE_KEY = "hsa_game_state_v1";
+
+        function todayISO() {
+          const d = new Date();
+          return d.toISOString().slice(0, 10);
+        }
+
+        function isConsecutiveDay(prevISO, currISO) {
+          const prev = new Date(prevISO);
+          const curr = new Date(currISO);
+          const diff = (curr - prev) / (1000 * 60 * 60 * 24);
+          return diff > 0 && diff <= 2;
+        }
+
+        const initialState = {
+          xp: 0,
+          coins: 0,
+          completed: {},
+          badges: [],
+          lastPlayISO: null,
+        };
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem(STATE_KEY);
+            return raw ? JSON.parse(raw) : initialState;
+          } catch {
+            return initialState;
+          }
+        }
+
+        function saveState(s) {
+          localStorage.setItem(STATE_KEY, JSON.stringify(s));
+        }
+
+        function usePersistentState() {
+          const [state, setState] = useState(initialState);
+          useEffect(() => {
+            setState(loadState());
+          }, []);
+          useEffect(() => {
+            saveState(state);
+          }, [state]);
+          return [state, setState];
+        }
+
+        function App() {
+          const [state, setState] = usePersistentState();
+          const [view, setView] = useState("home");
+          const [activeLesson, setActiveLesson] = useState(null);
+          const [dailyXP, setDailyXP] = useState(0);
+          const [streak, setStreak] = useState(0);
+
+          useEffect(() => {
+            const last = localStorage.getItem(STREAK_DATE_KEY);
+            const sRaw = localStorage.getItem(STREAK_KEY);
+            const curr = todayISO();
+            const base = sRaw ? parseInt(sRaw, 10) : 0;
+
+            if (!last) {
+              localStorage.setItem(STREAK_DATE_KEY, curr);
+              localStorage.setItem(STREAK_KEY, String(base));
+              setStreak(base);
+              return;
+            }
+
+            if (last === curr) {
+              setStreak(base);
+              return;
+            }
+
+            if (isConsecutiveDay(last, curr)) {
+              const next = base + 1;
+              localStorage.setItem(STREAK_KEY, String(next));
+              localStorage.setItem(STREAK_DATE_KEY, curr);
+              setStreak(next);
+            } else {
+              localStorage.setItem(STREAK_KEY, "1");
+              localStorage.setItem(STREAK_DATE_KEY, curr);
+              setStreak(1);
+            }
+          }, []);
+
+          const progressPct = useMemo(() => {
+            const pct = Math.min(100, Math.round((dailyXP / dailyGoalXP) * 100));
+            return pct;
+          }, [dailyXP]);
+
+          function startLesson(l) {
+            setActiveLesson(l);
+            setView("lesson");
+          }
+
+          function awardForLesson(correctCount) {
+            const gainedXP = correctCount * XP_PER_QUESTION;
+            const coins = COINS_PER_LESSON;
+            const today = todayISO();
+
+            const newState = {
+              ...state,
+              xp: state.xp + gainedXP,
+              coins: state.coins + coins,
+              lastPlayISO: today,
+              completed: { ...state.completed, [activeLesson.id]: true },
+            };
+
+            const badges = new Set(newState.badges);
+            if (Object.keys(newState.completed).length >= 1) badges.add("Beginner Saver");
+            if (newState.xp >= 100) badges.add("Receipt Collector");
+            if (newState.xp >= 250) badges.add("Tax-Free Pro");
+            if (newState.xp >= 500) badges.add("Optimization Ninja");
+            newState.badges = Array.from(badges);
+
+            setState(newState);
+            setDailyXP((x) => x + gainedXP);
+          }
+
+          return (
+            <div className="min-h-screen bg-neutral-950 text-neutral-100">
+              <header className="w-full sticky top-0 z-20 border-b border-neutral-800 bg-neutral-950/80 backdrop-blur">
+                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+                  <button
+                    onClick={() => setView("home")}
+                    className="flex items-center gap-2 rounded-xl bg-emerald-600/10 px-3 py-2 text-emerald-300 hover:bg-emerald-600/20"
+                  >
+                    <span className="text-xl">🥇</span>
+                    <span className="font-semibold">Health Dollars</span>
+                  </button>
+
+                  <div className="flex items-center gap-3 text-sm">
+                    <div className="hidden items-center gap-1 sm:flex">
+                      <span className="text-neutral-400">Daily</span>
+                      <div className="h-2 w-28 overflow-hidden rounded bg-neutral-800">
+                        <div
+                          className="h-2 bg-emerald-500 transition-all"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-full bg-neutral-800 px-3 py-1">
+                      <span>🔥</span>
+                      <span className="font-medium">{streak}d</span>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-full bg-neutral-800 px-3 py-1">
+                      <span>⭐</span>
+                      <span className="font-medium">{state.xp} XP</span>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-full bg-neutral-800 px-3 py-1">
+                      <span>🪙</span>
+                      <span className="font-medium">{state.coins}</span>
+                    </div>
+                  </div>
+                </div>
+              </header>
+
+              <main className="mx-auto max-w-6xl px-4 pb-24 pt-6">
+                {view === "home" && (
+                  <section>
+                    <h1 className="mb-1 text-2xl font-bold tracking-tight">Level up your Health Dollars</h1>
+                    <p className="mb-6 text-neutral-400">Short daily lessons. Real-world savings. Become an HSA/FSA master.</p>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {LESSONS.map((l, idx) => {
+                        const locked = idx > 0 && !state.completed[LESSONS[idx - 1].id];
+                        const done = !!state.completed[l.id];
+                        return (
+                          <div key={l.id} className={`relative rounded-2xl border border-neutral-800 bg-neutral-900 p-4 ${locked ? "opacity-50" : ""}`}>
+                            <div className="mb-3 flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <div className={`h-10 w-10 rounded-xl ${l.color} grid place-items-center text-xl`}>🎯</div>
+                                <div>
+                                  <div className="font-semibold">{l.title}</div>
+                                  <div className="text-xs text-neutral-400">{l.subtitle}</div>
+                                </div>
+                              </div>
+                              <span className="rounded-full bg-neutral-800 px-2 py-1 text-xs text-neutral-300">{l.difficulty}</span>
+                            </div>
+
+                            <div className="mt-2 flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-sm text-neutral-400">
+                                {done ? <span>✅ Completed</span> : locked ? <span>🔒 Complete prior lesson</span> : <span>🕒 ~3–4 min</span>}
+                              </div>
+                              <button
+                                disabled={locked}
+                                onClick={() => startLesson(l)}
+                                className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${locked ? "bg-neutral-800 text-neutral-500" : "bg-emerald-500 text-neutral-900 hover:bg-emerald-400"}`}
+                              >
+                                {done ? "Review" : "Start"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+                {view === "lesson" && activeLesson && (
+                  <LessonView
+                    lesson={activeLesson}
+                    onDone={(correct) => {
+                      awardForLesson(correct);
+                      setActiveLesson(null);
+                      setView("home");
+                    }}
+                  />
+                )}
+              </main>
+            </div>
+          );
+        }
+
+        function LessonView({ lesson, onDone }) {
+          const [idx, setIdx] = useState(0);
+          const [answers, setAnswers] = useState([]);
+          const [selected, setSelected] = useState(null);
+          const [revealed, setRevealed] = useState(false);
+          const q = lesson.questions[idx];
+
+          function submit() {
+            if (revealed) {
+              if (idx < lesson.questions.length - 1) {
+                setIdx(idx + 1);
+                setSelected(null);
+                setRevealed(false);
+              } else {
+                const correctCount = lesson.questions.reduce((acc, qq, i) => {
+                  const ans = answers[i];
+                  if (qq.type === "tf") {
+                    return acc + (ans === qq.answer ? 1 : 0);
+                  } else {
+                    return acc + (ans === qq.answer ? 1 : 0);
+                  }
+                }, 0);
+                onDone(correctCount);
+              }
+              return;
+            }
+
+            if (selected === null) return;
+
+            const correct = q.type === "tf" ? selected === q.answer : selected === q.answer;
+            setAnswers((a) => {
+              const copy = [...a];
+              copy[idx] = selected;
+              return copy;
+            });
+            setRevealed(true);
+          }
+
+          const total = lesson.questions.length;
+          const pct = Math.round(((idx) / total) * 100);
+
+          return (
+            <section className="mx-auto max-w-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className={`h-10 w-10 rounded-xl ${lesson.color} grid place-items-center text-xl`}>🎯</div>
+                  <div>
+                    <div className="font-semibold">{lesson.title}</div>
+                    <div className="text-xs text-neutral-400">{lesson.subtitle}</div>
+                  </div>
+                </div>
+                <span className="rounded-full bg-neutral-800 px-2 py-1 text-xs text-neutral-300">{lesson.difficulty}</span>
+              </div>
+
+              <div className="mb-4 h-2 w-full overflow-hidden rounded bg-neutral-800">
+                <div className="h-2 bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+              </div>
+
+              <div className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
+                <div className="mb-4 text-lg font-semibold">{q.q}</div>
+
+                {q.type === "tf" && (
+                  <div className="grid grid-cols-2 gap-3">
+                    {[true, false].map((opt, i) => (
+                      <button
+                        key={String(opt)}
+                        className={`w-full rounded-xl border px-3 py-3 text-left text-sm transition ${
+                          revealed
+                            ? opt === q.answer
+                              ? "border-emerald-600 bg-emerald-600/15"
+                              : selected === opt
+                              ? "border-rose-600 bg-rose-600/15"
+                              : "border-neutral-800 bg-neutral-900"
+                            : selected === opt
+                            ? "border-sky-500 bg-sky-500/15 hover:bg-sky-500/25"
+                            : "border-neutral-800 bg-neutral-900 hover:bg-neutral-800"
+                        }`}
+                        onClick={() => setSelected(opt)}
+                        disabled={revealed}
+                      >
+                        {opt ? "True" : "False"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {(q.type === "mc" || q.type === "eligible") && (
+                  <div className="grid grid-cols-1 gap-3">
+                    {q.choices.map((c, i) => (
+                      <button
+                        key={i}
+                        className={`w-full rounded-xl border px-3 py-3 text-left text-sm transition ${
+                          revealed
+                            ? i === q.answer
+                              ? "border-emerald-600 bg-emerald-600/15"
+                              : selected === i
+                              ? "border-rose-600 bg-rose-600/15"
+                              : "border-neutral-800 bg-neutral-900"
+                            : selected === i
+                            ? "border-sky-500 bg-sky-500/15 hover:bg-sky-500/25"
+                            : "border-neutral-800 bg-neutral-900 hover:bg-neutral-800"
+                        }`}
+                        onClick={() => setSelected(i)}
+                        disabled={revealed}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {revealed && (
+                  <div className="mt-4 rounded-xl bg-neutral-800/60 p-3 text-sm text-neutral-200">
+                    <span className="mr-2">{(selected === q.answer || (q.type === "tf" && selected === q.answer)) ? "✅ Correct." : "❌ Not quite."}</span>
+                    {q.explain}
+                  </div>
+                )}
+
+                <div className="mt-5 flex items-center justify-between">
+                  <span className="text-xs text-neutral-400">Question {idx + 1} / {total}</span>
+                  <button
+                    onClick={submit}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold text-neutral-900 ${revealed ? "bg-emerald-500 hover:bg-emerald-400" : selected === null ? "bg-neutral-800 text-neutral-500" : "bg-sky-500 hover:bg-sky-400"}`}
+                    disabled={!revealed && selected === null}
+                  >
+                    {idx < total - 1 ? (revealed ? "Next" : "Check") : (revealed ? "Finish" : "Check")}
+                  </button>
+                </div>
+              </div>
+            </section>
+          );
+        }
+    </script>
+    
+    <script type="text/babel">
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(App));
+    </script>
+</body>
+</html>
